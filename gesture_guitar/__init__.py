@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .sound import GuitarSound, default_sounds_dir, nearest_note
 from .strings import (
     BASE_FREQS,
+    DEFAULT_PANEL_WIDTH,
     MAX_STRING_LEN,
     MAX_STRINGS,
+    MIN_DRAW_LEN,
     MIN_STRING_LEN,
     STRING_COLORS,
+    STRING_NAMES,
+    STRING_THICKNESS,
     GuitarString,
     String,
     default_strings,
@@ -27,24 +31,29 @@ from .synthesis import (
     save_wav,
 )
 from .tracker import HAND_CONNECTIONS, HandTracker, ensure_hand_landmarker_model
-from .app import GestureGuitar, detect_pinch
+from .app import GestureGuitar, PanelButton, detect_pinch
 
 __all__ = [
     "__version__",
     "BASE_FREQS",
+    "DEFAULT_PANEL_WIDTH",
     "DURATION",
     "HAND_CONNECTIONS",
     "MAX_STRINGS",
     "MAX_STRING_LEN",
+    "MIN_DRAW_LEN",
     "MIN_STRING_LEN",
     "NOTE_FREQS",
     "NOTE_NAMES",
     "SAMPLE_RATE",
     "STRING_COLORS",
+    "STRING_NAMES",
+    "STRING_THICKNESS",
     "GestureGuitar",
     "GuitarSound",
     "GuitarString",
     "HandTracker",
+    "PanelButton",
     "String",
     "default_sounds_dir",
     "default_strings",

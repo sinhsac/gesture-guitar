@@ -77,12 +77,12 @@
         <p>Tracks up to 2 hands in real time with support for both MediaPipe Tasks API and legacy Solutions.</p>
       </div>
       <div class="card">
-        <h3>Pinch-to-Tune Strings</h3>
-        <p>Pinch thumb + index finger on string endpoints to stretch or shorten strings and shift pitch live.</p>
+        <h3>Draw Your Own Strings</h3>
+        <p>Starts clean with 1 string; pick any of the 6 guitar string types in the right panel and draw strings freely by mouse or pinch-drag.</p>
       </div>
       <div class="card">
-        <h3>Karplus-Strong Audio</h3>
-        <p>Ships with 13 bundled guitar WAV samples (E2–E5) and a Python API to synthesize custom sounds.</p>
+        <h3>Realistic String Physics</h3>
+        <p>Fixed anchor pegs with multi-harmonic standing-wave vibration, motion-blur shimmer, and pluck-point ripple feedback.</p>
       </div>
     </div>
 
@@ -105,9 +105,10 @@ GestureGuitar(camera_index=0).run()</code></pre>
         <tr><th>Key</th><th>Action</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>1</code> – <code>6</code></td><td>Toggle individual strings 1 through 6</td></tr>
-        <tr><td><code>+</code> / <code>-</code></td><td>Add or remove active strings</td></tr>
-        <tr><td><code>R</code></td><td>Reset strings to default vertical layout</td></tr>
+        <tr><td><code>1</code> – <code>6</code></td><td>Pick string type (E2–E4) to draw a new string</td></tr>
+        <tr><td><code>Z</code> / <code>Backspace</code></td><td>Undo last drawn string</td></tr>
+        <tr><td><code>C</code></td><td>Clear all strings</td></tr>
+        <tr><td><code>R</code></td><td>Reset back to 1 default string</td></tr>
         <tr><td><code>S</code> / <code>L</code></td><td>Save or load string layout JSON</td></tr>
         <tr><td><code>H</code></td><td>Show / hide help overlay</td></tr>
         <tr><td><code>Q</code> / <code>ESC</code></td><td>Quit</td></tr>

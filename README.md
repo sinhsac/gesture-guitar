@@ -12,8 +12,9 @@ Play 6 virtual guitar strings in front of your webcam, pluck with any fingertip,
 ## Features
 
 - **Real-time 2-hand tracking** with full 21-point hand skeleton rendering (supports both modern MediaPipe Tasks `HandLandmarker` and legacy `mp.solutions.hands`)
-- **6 interactive virtual guitar strings** (`E2`, `A2`, `D3`, `G3`, `B3`, `E4`) with per-string toggle (`1`–`6`, `+`/`-`) and visual vibration feedback
-- **Pinch-to-tune pitch control**: pinch thumb + index finger on either circular handle of a string and drag to change its length — longer string = deeper pitch, shorter string = higher pitch
+- **Clean 1-string startup + interactive right-side String Panel**: launches with 1 default `E2` string; pick any of the 6 guitar string types (`E2`, `A2`, `D3`, `G3`, `B3`, `E4`) from the right panel (click, pinch-tap, or keys `1`–`6`) and draw new strings freely at any angle with mouse drag or hand pinch-drag
+- **Realistic plucked-string standing-wave physics**: anchor pegs stay rigidly fixed while plucked strings oscillate in multi-harmonic standing waves with motion-blur shimmer and pluck-point ripple feedback
+- **Pinch-to-tune pitch control**: pinch (or mouse-drag) either circular anchor peg of any string to reposition or change its length — longer string = deeper pitch, shorter string = higher pitch
 - **Bundled Karplus-Strong guitar audio**: 13 pre-synthesized `.wav` samples (`E2`–`E5`) included inside the package, plus a CLI flag & Python API to regenerate or customize samples
 - **Save & load custom layouts** (`S` / `L`) to JSON (`strings_config.json`)
 - **Cross-platform packaging**: installable Python wheel/sdist and standalone executables for Linux, Windows, and macOS via GitHub Actions
@@ -83,19 +84,22 @@ gesture-guitar --generate-sounds ./custom_sounds
 
 | Key | Action |
 |-----|--------|
-| `1`–`6` | Toggle string 1 through 6 on/off |
-| `+` / `-` | Enable / disable one string |
-| `R` | Reset strings to default vertical layout |
+| `1`–`6` | Select string type (`E2`–`E4`) to draw a new string on the canvas |
+| `Z` / `Backspace` | Undo (remove the most recently drawn string) |
+| `C` | Clear all strings |
+| `R` | Reset back to 1 default centered string |
 | `S` | Save current string layout to JSON |
 | `L` | Load saved string layout from JSON |
 | `H` | Show / hide on-screen help overlay |
-| `Q` / `ESC` | Quit |
+| `ESC` | Cancel Draw Mode (or quit if in Play Mode) |
+| `Q` | Quit |
 
 ## How to Play
 
-1. **Pluck a string**: Move any fingertip across an active string to play its note.
-2. **Tune pitch**: Pinch your thumb and index finger on either circular handle at the ends of a string, then drag to stretch (lower pitch) or shorten (higher pitch) the string.
-3. **Customize**: Toggle strings with `1`–`6` or `+`/`-`, and press `S` to save your favorite layout.
+1. **Pluck a string**: Move any fingertip across a string to pluck it — the anchors stay fixed while the string vibrates like a real guitar string.
+2. **Add & draw new strings**: Click or pinch-tap a string type (`E2`–`E4`) in the right-side panel (or press `1`–`6`), then drag with your mouse or pinch-drag with your hand anywhere on the canvas to draw a new string.
+3. **Tune pitch**: In Play Mode, pinch (or mouse-drag) either circular anchor peg to stretch (lower pitch) or shorten (higher pitch) any string.
+4. **Save your setup**: Use `UNDO` / `RESET (1)` / `CLEAR ALL` in the right panel, and press `S` / `L` to save or reload your custom layout.
 
 ## Python Library API
 

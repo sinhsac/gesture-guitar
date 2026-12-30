@@ -1,4 +1,4 @@
-"""Unit tests for gesture_guitar library and CLI."""
+"""Unit tests for gesture_guitar library, physics, UI panel, and CLI."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from scipy.io import wavfile
@@ -17,6 +18,7 @@ from gesture_guitar import (
     NOTE_FREQS,
     NOTE_NAMES,
     SAMPLE_RATE,
+    STRING_NAMES,
     GestureGuitar,
     GuitarSound,
     GuitarString,
@@ -34,7 +36,7 @@ from gesture_guitar.cli import main as cli_main
 
 
 def test_version_and_bundled_sounds():
-    assert __version__ == "0.1.0"
+    assert __version__ == "0.2.0"
     sounds_dir = default_sounds_dir()
     assert sounds_dir.is_dir()
     for name in NOTE_NAMES:
@@ -49,27 +51,55 @@ def test_guitar_string_geometry_and_pitch():
 
     assert pytest.approx(short_str.length) == 100.0
     assert pytest.approx(long_str.length) == 500.0
-    # Shorter string produces a higher frequency than a longer string
     assert short_str.frequency > long_str.frequency
     assert np.allclose(short_str.mid_point(), [100.0, 150.0])
 
-    # Distance to point on segment, beside segment, and past endpoints
     assert pytest.approx(short_str.distance_to_point((100, 150))) == 0.0
     assert pytest.approx(short_str.distance_to_point((115, 150))) == 15.0
     assert pytest.approx(short_str.distance_to_point((100, 70))) == 30.0
     assert pytest.approx(short_str.distance_to_point((100, 240))) == 40.0
 
 
-def test_default_strings_and_config_roundtrip(tmp_path: Path):
-    strings = default_strings(1280, 720, MAX_STRINGS)
-    assert len(strings) == MAX_STRINGS
-    assert all(s.active for s in strings)
+def test_realistic_wave_keeps_anchors_strictly_fixed():
+    # Test a diagonal string so perpendicular normal works at any angle
+    string = GuitarString(2, (150, 120), (450, 520))
+    string.trigger_pluck(now=1.0, pt=(270, 280), strength=1.0)
 
-    strings[2].active = False
-    strings[0].p1 = np.array([250.0, 140.0])
+    pts_active = string.compute_wave_points(now=1.02, num_segments=32)
+    assert pts_active.shape == (33, 2)
+    # Endpoints MUST stay rigidly pinned to p1 and p2
+    assert np.allclose(pts_active[0], string.p1)
+    assert np.allclose(pts_active[-1], string.p2)
+
+    # Interior points must deflect away from the straight rest line
+    rest_mid = string.mid_point()
+    mid_deflection = float(np.linalg.norm(pts_active[16] - rest_mid))
+    assert mid_deflection > 1.0
+
+    # After enough time, vibration decays smoothly back to rest
+    pts_rest = string.compute_wave_points(now=5.0, num_segments=32)
+    assert string.vibrating == 0.0
+    assert np.allclose(pts_rest[0], string.p1)
+    assert np.allclose(pts_rest[-1], string.p2)
+    assert np.allclose(pts_rest[16], rest_mid)
+
+
+def test_default_startup_has_single_string_and_config_roundtrip(tmp_path: Path):
+    # Default startup should only create 1 string
+    initial = default_strings(1280, 720)
+    assert len(initial) == 1
+    assert initial[0].active is True
+    assert initial[0].note_name == "E2"
+
+    # Multi-string helper still works when requested
+    six = default_strings(1280, 720, MAX_STRINGS)
+    assert len(six) == MAX_STRINGS
+
+    six[2].active = False
+    six[0].p1 = np.array([250.0, 140.0])
 
     cfg_path = tmp_path / "strings_config.json"
-    save_strings_config(strings, cfg_path)
+    save_strings_config(six, cfg_path)
     loaded = load_strings_config(cfg_path)
 
     assert len(loaded) == MAX_STRINGS
@@ -103,7 +133,56 @@ def test_nearest_note_mapping():
     assert nearest_note(BASE_FREQS[1]) == "A2"
 
 
-def test_pinch_and_pluck_interaction_headless(tmp_path: Path):
+def test_right_panel_and_drawing_with_mouse_and_pinch(tmp_path: Path):
+    app = GestureGuitar(config_path=tmp_path / "cfg.json", init_hardware=False)
+    app.audio = GuitarSound(init_mixer=False)
+
+    # Starts with exactly 1 string
+    assert len(app.strings) == 1
+    assert app.draw_string_type is None
+
+    # 1) Select string type 2 (D3) via right-side panel mouse click
+    d3_btn = next(b for b in app._panel_buttons if b.action == "type" and b.value == 2)
+    cx = (d3_btn.rect[0] + d3_btn.rect[2]) // 2
+    cy = (d3_btn.rect[1] + d3_btn.rect[3]) // 2
+    app._handle_mouse_event(cv2.EVENT_LBUTTONDOWN, cx, cy, now=1.0)
+    assert app.draw_string_type == 2
+
+    # Draw a new D3 string via mouse drag on canvas
+    app._handle_mouse_event(cv2.EVENT_LBUTTONDOWN, 200, 150, now=1.1)
+    app._handle_mouse_event(cv2.EVENT_MOUSEMOVE, 360, 500, now=1.2)
+    app._handle_mouse_event(cv2.EVENT_LBUTTONUP, 360, 500, now=1.3)
+    assert len(app.strings) == 2
+    assert app.strings[1].note_name == STRING_NAMES[2]
+    assert app.draw_string_type is None  # auto-returns to Play Mode
+
+    # 2) Select string type 5 (E4) via hand pinch tap on the right panel
+    e4_btn = next(b for b in app._panel_buttons if b.action == "type" and b.value == 5)
+    ex = (e4_btn.rect[0] + e4_btn.rect[2]) // 2
+    ey = (e4_btn.rect[1] + e4_btn.rect[3]) // 2
+    app._handle_pinch_interaction((ex, ey), now=2.0)
+    app._handle_pinch_interaction(None, now=2.1)
+    assert app.draw_string_type == 5
+
+    # Draw an E4 string via pinch-drag and release
+    app._handle_pinch_interaction((300, 160), now=2.2)
+    app._handle_pinch_interaction((300, 480), now=2.3)
+    app._handle_pinch_interaction(None, now=2.4)
+    assert len(app.strings) == 3
+    assert app.strings[2].note_name == "E4"
+    assert app.draw_string_type is None
+
+    # 3) Undo removes the last drawn string; Reset returns to 1 default string
+    undo_btn = next(b for b in app._panel_buttons if b.action == "undo")
+    app._activate_panel_button(undo_btn, now=2.5)
+    assert len(app.strings) == 2
+
+    reset_btn = next(b for b in app._panel_buttons if b.action == "reset")
+    app._activate_panel_button(reset_btn, now=2.6)
+    assert len(app.strings) == 1
+
+
+def test_pinch_anchor_drag_pluck_and_render_smoke(tmp_path: Path):
     is_pinch, mid = detect_pinch((100, 100), (120, 100), threshold=40.0)
     assert is_pinch is True
     assert mid == (110, 100)
@@ -140,6 +219,15 @@ def test_pinch_and_pluck_interaction_headless(tmp_path: Path):
 
     plucked_after = app._check_plucks([mid_pt], now=2.5)
     assert plucked_after == [0]
+
+    # Smoke-test all OpenCV drawing routines on a synthetic frame while vibrating
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    app._draw_strings(frame, now=2.55)
+    app._draw_new_string_preview(frame)
+    app._draw_right_panel(frame, [mid_pt])
+    app._draw_help(frame)
+    app._draw_status(frame, fps=30.0, n_hands=1, now=2.55)
+    assert int(frame.sum()) > 0
 
     # Save and reload via app methods
     app.save_config()

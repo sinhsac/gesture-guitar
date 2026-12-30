@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gesture-guitar"
-version = "0.1.0"
+version = "0.2.0"
 description = "Virtual Air Guitar CLI & Python library with real-time MediaPipe hand tracking and Karplus-Strong synthesis"
 readme = "README.md"
 license = "MIT"
