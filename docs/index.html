@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gesture Guitar — Real-Time Air Guitar CLI &amp; Python Library</title>
+  <meta name="description" content="Play virtual Air Guitar with your webcam using MediaPipe hand tracking, OpenCV, pygame, and Karplus-Strong plucked-string synthesis." />
+  <meta name="author" content="Sac (sinhsac)" />
+  <meta name="theme-color" content="#0F172A" />
+  <link rel="canonical" href="https://sinhsac.github.io/gesture-guitar/" />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a2f;
+      --border: #223052;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 48px 20px 72px; }
+    header { text-align: center; margin-bottom: 40px; }
+    h1 { font-size: 2.6rem; margin: 0 0 12px; letter-spacing: -0.02em; }
+    .lead { color: var(--muted); font-size: 1.1rem; max-width: 680px; margin: 0 auto 24px; }
+    .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-block; padding: 10px 18px; border-radius: 8px;
+      text-decoration: none; font-weight: 600; border: 1px solid var(--border);
+      color: var(--text); background: var(--card);
+    }
+    .btn.primary { background: var(--accent); color: #061326; border-color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin: 32px 0; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; color: var(--accent-2); font-size: 1.05rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    pre {
+      background: #070b16; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; overflow-x: auto; font-size: 0.9rem;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    h2 { margin-top: 36px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--accent); }
+    footer { text-align: center; margin-top: 56px; color: var(--muted); font-size: 0.9rem; }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Gesture Guitar</h1>
+      <p class="lead">
+        Real-time virtual Air Guitar CLI &amp; Python library powered by MediaPipe hand tracking,
+        OpenCV, pygame, and Karplus-Strong synthesis.
+      </p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/sinhsac/gesture-guitar/releases">Download Releases</a>
+        <a class="btn" href="https://github.com/sinhsac/gesture-guitar">View on GitHub</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Two-Hand Tracking</h3>
+        <p>Tracks up to 2 hands in real time with support for both MediaPipe Tasks API and legacy Solutions.</p>
+      </div>
+      <div class="card">
+        <h3>Pinch-to-Tune Strings</h3>
+        <p>Pinch thumb + index finger on string endpoints to stretch or shorten strings and shift pitch live.</p>
+      </div>
+      <div class="card">
+        <h3>Karplus-Strong Audio</h3>
+        <p>Ships with 13 bundled guitar WAV samples (E2–E5) and a Python API to synthesize custom sounds.</p>
+      </div>
+    </div>
+
+    <h2>Quick Install</h2>
+    <pre><code>pip install git+https://github.com/sinhsac/gesture-guitar.git
+gesture-guitar</code></pre>
+
+    <h2>Python API</h2>
+    <pre><code>from gesture_guitar import GestureGuitar, karplus_strong, generate_default_sounds
+
+# Synthesize a plucked A4 note
+wave = karplus_strong(440.0, duration=1.5)
+
+# Launch the Air Guitar webcam app
+GestureGuitar(camera_index=0).run()</code></pre>
+
+    <h2>Keyboard Controls</h2>
+    <table>
+      <thead>
+        <tr><th>Key</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>1</code> – <code>6</code></td><td>Toggle individual strings 1 through 6</td></tr>
+        <tr><td><code>+</code> / <code>-</code></td><td>Add or remove active strings</td></tr>
+        <tr><td><code>R</code></td><td>Reset strings to default vertical layout</td></tr>
+        <tr><td><code>S</code> / <code>L</code></td><td>Save or load string layout JSON</td></tr>
+        <tr><td><code>H</code></td><td>Show / hide help overlay</td></tr>
+        <tr><td><code>Q</code> / <code>ESC</code></td><td>Quit</td></tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Built by <a href="https://github.com/sinhsac">sinhsac</a> &middot; MIT License
+    </footer>
+  </div>
+</body>
+</html>

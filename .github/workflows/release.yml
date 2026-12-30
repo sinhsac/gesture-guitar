@@ -1,0 +1,131 @@
+name: Release Build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-python-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenCV system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools and run tests
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" build
+          pytest -v
+
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Upload Python package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: dist/*
+
+  build-standalone-binaries:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact_name: gesture-guitar-linux-x64
+            add_data_sep: ":"
+          - os: windows-latest
+            artifact_name: gesture-guitar-windows-x64
+            add_data_sep: ";"
+          - os: macos-latest
+            artifact_name: gesture-guitar-macos-arm64
+            add_data_sep: ":"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install runtime and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install . pyinstaller
+
+      - name: Build standalone executable
+        shell: bash
+        run: |
+          pyinstaller --onefile --clean \
+            --name "${{ matrix.artifact_name }}" \
+            --add-data "gesture_guitar/sounds${{ matrix.add_data_sep }}gesture_guitar/sounds" \
+            --collect-all mediapipe \
+            --hidden-import cv2 \
+            --hidden-import pygame \
+            --hidden-import numpy \
+            --hidden-import scipy \
+            --hidden-import scipy.io.wavfile \
+            gesture_guitar/__main__.py
+
+      - name: Verify executable
+        shell: bash
+        run: |
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            ./dist/${{ matrix.artifact_name }}.exe --help
+            ./dist/${{ matrix.artifact_name }}.exe --version
+          else
+            ./dist/${{ matrix.artifact_name }} --help
+            ./dist/${{ matrix.artifact_name }} --version
+          fi
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist/${{ matrix.artifact_name }}*
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-python-package, build-standalone-binaries]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Flatten release assets
+        run: |
+          mkdir -p upload
+          find release-assets -type f -exec cp {} upload/ \;
+          ls -lh upload/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: upload/*

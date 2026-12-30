@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gesture-guitar"
+version = "0.1.0"
+description = "Virtual Air Guitar CLI & Python library with real-time MediaPipe hand tracking and Karplus-Strong synthesis"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+keywords = [
+  "air-guitar",
+  "gesture-guitar",
+  "mediapipe",
+  "opencv",
+  "pygame",
+  "hand-tracking",
+  "karplus-strong",
+  "computer-vision",
+  "audio-synthesis",
+  "python",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Sound/Audio :: Sound Synthesis",
+  "Topic :: Multimedia :: Video :: Capture",
+  "Topic :: Scientific/Engineering :: Image Recognition",
+]
+dependencies = [
+  "opencv-python>=4.8.0",
+  "mediapipe>=0.10.9",
+  "pygame>=2.5.0",
+  "numpy>=1.24.0",
+  "scipy>=1.11.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[project.scripts]
+gesture-guitar = "gesture_guitar.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/sinhsac/gesture-guitar"
+Repository = "https://github.com/sinhsac/gesture-guitar"
+Issues = "https://github.com/sinhsac/gesture-guitar/issues"
+
+[tool.setuptools]
+packages = ["gesture_guitar", "gesture_guitar.sounds"]
+
+[tool.setuptools.package-data]
+"gesture_guitar.sounds" = ["*.wav"]

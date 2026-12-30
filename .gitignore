@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+strings_config.json
+*.task
+.DS_Store
+*.log
+.pytest_cache/
