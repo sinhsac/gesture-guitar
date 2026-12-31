@@ -9,6 +9,8 @@ Real-time virtual **Air Guitar** CLI & Python library powered by **MediaPipe** h
 
 Play 6 virtual guitar strings in front of your webcam, pluck with any fingertip, and pinch string endpoints to stretch or shorten strings and tune their pitch in real time.
 
+> **Try it directly in your browser (no install needed):** [sinhsac.github.io/gesture-guitar/play](https://sinhsac.github.io/gesture-guitar/play/)
+
 ## Features
 
 - **Full 2-hand gesture interaction**: point your index fingertip on large, well-spaced right-panel cards (`0.65s` dwell ring or pinch-tap) to pick strings, use **2-hand pinch stretch** (or 1-hand pinch-drag) to draw new strings at any angle, and **tune pitch with one hand while plucking with the other**!
