@@ -36,19 +36,27 @@ def default_model_cache_path() -> Path:
     return base / "gesture-guitar" / "hand_landmarker.task"
 
 
+def default_bundled_model_path() -> Path:
+    """Locate the bundled `hand_landmarker.task` in both source and PyInstaller builds."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        bundled = Path(meipass) / "gesture_guitar" / "models" / "hand_landmarker.task"
+        if bundled.is_file():
+            return bundled
+    return Path(__file__).resolve().parent / "models" / "hand_landmarker.task"
+
+
 def ensure_hand_landmarker_model(model_path: Optional[str | Path] = None) -> Path:
-    """Locate or download the MediaPipe HandLandmarker `.task` bundle."""
+    """Locate the bundled MediaPipe HandLandmarker `.task` file (or download as fallback)."""
     if model_path is not None:
         explicit = Path(model_path)
         if explicit.is_file():
             return explicit
         raise FileNotFoundError(f"Hand landmarker model not found: {explicit}")
 
-    meipass = getattr(sys, "_MEIPASS", None)
-    if meipass:
-        bundled = Path(meipass) / "gesture_guitar" / "models" / "hand_landmarker.task"
-        if bundled.is_file():
-            return bundled
+    bundled = default_bundled_model_path()
+    if bundled.is_file() and bundled.stat().st_size > 0:
+        return bundled
 
     cache_path = default_model_cache_path()
     if cache_path.is_file() and cache_path.stat().st_size > 0:

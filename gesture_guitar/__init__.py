@@ -1,8 +1,8 @@
-"""Gesture Guitar — Virtual Air Guitar with real-time hand tracking."""
+"""Gesture Guitar — Virtual Air Guitar with real-time 2-hand tracking."""
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .sound import GuitarSound, default_sounds_dir, nearest_note
 from .strings import (
@@ -30,8 +30,13 @@ from .synthesis import (
     karplus_strong,
     save_wav,
 )
-from .tracker import HAND_CONNECTIONS, HandTracker, ensure_hand_landmarker_model
-from .app import GestureGuitar, PanelButton, detect_pinch
+from .tracker import (
+    HAND_CONNECTIONS,
+    HandTracker,
+    default_bundled_model_path,
+    ensure_hand_landmarker_model,
+)
+from .app import GestureGuitar, PanelButton, TrackedHand, detect_pinch
 
 __all__ = [
     "__version__",
@@ -55,6 +60,8 @@ __all__ = [
     "HandTracker",
     "PanelButton",
     "String",
+    "TrackedHand",
+    "default_bundled_model_path",
     "default_sounds_dir",
     "default_strings",
     "detect_pinch",

@@ -11,10 +11,10 @@ Play 6 virtual guitar strings in front of your webcam, pluck with any fingertip,
 
 ## Features
 
-- **Real-time 2-hand tracking** with full 21-point hand skeleton rendering (supports both modern MediaPipe Tasks `HandLandmarker` and legacy `mp.solutions.hands`)
-- **Clean 1-string startup + interactive right-side String Panel**: launches with 1 default `E2` string; pick any of the 6 guitar string types (`E2`, `A2`, `D3`, `G3`, `B3`, `E4`) from the right panel (click, pinch-tap, or keys `1`–`6`) and draw new strings freely at any angle with mouse drag or hand pinch-drag
+- **Full 2-hand gesture interaction**: point your index fingertip on large, well-spaced right-panel cards (`0.65s` dwell ring or pinch-tap) to pick strings, use **2-hand pinch stretch** (or 1-hand pinch-drag) to draw new strings at any angle, and **tune pitch with one hand while plucking with the other**!
+- **100% offline out-of-the-box**: bundles both the MediaPipe `hand_landmarker.task` model and all 13 Karplus-Strong guitar `.wav` samples (`E2`–`E5`) directly inside the Python wheel and standalone executables — zero runtime downloads required
+- **Clean 1-string startup + spacious 2-column String Panel**: launches with 1 centered `E2` string; pick any of the 6 guitar string types (`E2`, `A2`, `D3`, `G3`, `B3`, `E4`) from the spacious right-hand grid
 - **Realistic plucked-string standing-wave physics**: anchor pegs stay rigidly fixed while plucked strings oscillate in multi-harmonic standing waves with motion-blur shimmer and pluck-point ripple feedback
-- **Pinch-to-tune pitch control**: pinch (or mouse-drag) either circular anchor peg of any string to reposition or change its length — longer string = deeper pitch, shorter string = higher pitch
 - **Bundled Karplus-Strong guitar audio**: 13 pre-synthesized `.wav` samples (`E2`–`E5`) included inside the package, plus a CLI flag & Python API to regenerate or customize samples
 - **Save & load custom layouts** (`S` / `L`) to JSON (`strings_config.json`)
 - **Cross-platform packaging**: installable Python wheel/sdist and standalone executables for Linux, Windows, and macOS via GitHub Actions
@@ -61,7 +61,7 @@ gesture-guitar --sounds-dir ./my_guitar_samples
 gesture-guitar --generate-sounds ./custom_sounds
 ```
 
-> **Note:** A webcam is required to play. When running on MediaPipe `>= 0.10.30` / `1.x`, the `hand_landmarker.task` model (~8 MB) is automatically downloaded once and cached locally on first launch.
+> **Note:** A webcam is required to play. The MediaPipe `hand_landmarker.task` model and all 13 guitar `.wav` samples are bundled directly inside the package and standalone binaries — no internet connection is needed at runtime.
 
 ### CLI Options
 
@@ -94,12 +94,14 @@ gesture-guitar --generate-sounds ./custom_sounds
 | `ESC` | Cancel Draw Mode (or quit if in Play Mode) |
 | `Q` | Quit |
 
-## How to Play
+## How to Play (Full 2-Hand Gestures)
 
-1. **Pluck a string**: Move any fingertip across a string to pluck it — the anchors stay fixed while the string vibrates like a real guitar string.
-2. **Add & draw new strings**: Click or pinch-tap a string type (`E2`–`E4`) in the right-side panel (or press `1`–`6`), then drag with your mouse or pinch-drag with your hand anywhere on the canvas to draw a new string.
-3. **Tune pitch**: In Play Mode, pinch (or mouse-drag) either circular anchor peg to stretch (lower pitch) or shorten (higher pitch) any string.
-4. **Save your setup**: Use `UNDO` / `RESET (1)` / `CLEAR ALL` in the right panel, and press `S` / `L` to save or reload your custom layout.
+1. **Select a string type hands-free**: Point your index fingertip at any large card (`E2`–`E4`) in the right-side 2-column panel and hold `0.65s` until the circular progress ring completes (or pinch-tap / click / press `1`–`6`).
+2. **Draw a new string with 2 hands (or 1 hand)**:
+   - **2-hand stretch**: Pinch with **both hands** in the main canvas — each hand controls one anchor (`p1` & `p2`) simultaneously! Stretch to your desired length/pitch and release to place the string.
+   - **1-hand drag**: Pinch with one hand, drag to the opposite anchor, and release.
+3. **Play & bend pitch live**: Pluck strings with any fingertip — anchors stay fixed while strings vibrate in realistic standing waves. You can even **pinch an anchor peg with Hand 1 to bend pitch while strumming with Hand 2**!
+4. **Manage layout**: Hover-dwell `UNDO`, `RESET`, or `CLEAR ALL` in the right panel, and press `S` / `L` to save or load your custom layout.
 
 ## Python Library API
 

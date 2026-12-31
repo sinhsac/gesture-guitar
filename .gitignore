@@ -7,7 +7,7 @@ dist/
 .venv/
 venv/
 strings_config.json
-*.task
+*.task.tmp
 .DS_Store
 *.log
 .pytest_cache/

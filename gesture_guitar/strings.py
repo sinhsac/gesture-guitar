@@ -13,7 +13,7 @@ MAX_STRINGS = 6
 MIN_STRING_LEN = 80    # pixels — shorter string yields higher pitch
 MAX_STRING_LEN = 600   # pixels — longer string yields lower pitch
 MIN_DRAW_LEN = 40      # minimum drag distance (px) to create a new string
-DEFAULT_PANEL_WIDTH = 210
+DEFAULT_PANEL_WIDTH = 276
 
 # Standard guitar open-string metadata (6 string types: E2 A2 D3 G3 B3 E4)
 BASE_FREQS: List[float] = [82.41, 110.00, 146.83, 196.00, 246.94, 329.63]

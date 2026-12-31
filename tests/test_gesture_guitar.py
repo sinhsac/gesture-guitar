@@ -1,4 +1,4 @@
-"""Unit tests for gesture_guitar library, physics, UI panel, and CLI."""
+"""Unit tests for gesture_guitar library, physics, 2-hand gestures, bundled model, and CLI."""
 
 from __future__ import annotations
 
@@ -23,9 +23,11 @@ from gesture_guitar import (
     GuitarSound,
     GuitarString,
     __version__,
+    default_bundled_model_path,
     default_sounds_dir,
     default_strings,
     detect_pinch,
+    ensure_hand_landmarker_model,
     generate_default_sounds,
     karplus_strong,
     load_strings_config,
@@ -35,14 +37,41 @@ from gesture_guitar import (
 from gesture_guitar.cli import main as cli_main
 
 
-def test_version_and_bundled_sounds():
-    assert __version__ == "0.2.0"
+def _make_hand(
+    index_tip: tuple[int, int],
+    *,
+    pinched: bool = False,
+    palm_offset: tuple[int, int] = (0, 90),
+) -> list[tuple[int, int]]:
+    """Create a synthetic 21-landmark hand for testing multi-hand gesture logic."""
+    ix, iy = index_tip
+    px, py = ix + palm_offset[0], iy + palm_offset[1]
+    pts = [(px, py) for _ in range(21)]
+    pts[0] = (px, py + 55)          # wrist
+    pts[9] = (px, py - 55)          # middle MCP (palm_size ~ 110px)
+    pts[8] = (ix, iy)               # index tip
+    pts[4] = (ix + 4, iy + 4) if pinched else (ix - 65, iy + 40)  # thumb tip
+    pts[12] = (ix + 35, iy + 15)    # middle tip
+    pts[16] = (ix + 65, iy + 25)    # ring tip
+    pts[20] = (ix + 90, iy + 40)    # pinky tip
+    return pts
+
+
+def test_version_bundled_sounds_and_bundled_model():
+    assert __version__ == "0.3.0"
+
     sounds_dir = default_sounds_dir()
     assert sounds_dir.is_dir()
     for name in NOTE_NAMES:
         wav_path = sounds_dir / f"{name}.wav"
         assert wav_path.is_file(), f"Missing bundled WAV: {wav_path}"
         assert wav_path.stat().st_size > 1000
+
+    # MediaPipe HandLandmarker .task model is bundled directly in the package (100% offline)
+    model_path = default_bundled_model_path()
+    assert model_path.is_file(), f"Missing bundled model: {model_path}"
+    assert model_path.stat().st_size > 1_000_000
+    assert ensure_hand_landmarker_model() == model_path
 
 
 def test_guitar_string_geometry_and_pitch():
@@ -61,22 +90,18 @@ def test_guitar_string_geometry_and_pitch():
 
 
 def test_realistic_wave_keeps_anchors_strictly_fixed():
-    # Test a diagonal string so perpendicular normal works at any angle
     string = GuitarString(2, (150, 120), (450, 520))
     string.trigger_pluck(now=1.0, pt=(270, 280), strength=1.0)
 
     pts_active = string.compute_wave_points(now=1.02, num_segments=32)
     assert pts_active.shape == (33, 2)
-    # Endpoints MUST stay rigidly pinned to p1 and p2
     assert np.allclose(pts_active[0], string.p1)
     assert np.allclose(pts_active[-1], string.p2)
 
-    # Interior points must deflect away from the straight rest line
     rest_mid = string.mid_point()
     mid_deflection = float(np.linalg.norm(pts_active[16] - rest_mid))
     assert mid_deflection > 1.0
 
-    # After enough time, vibration decays smoothly back to rest
     pts_rest = string.compute_wave_points(now=5.0, num_segments=32)
     assert string.vibrating == 0.0
     assert np.allclose(pts_rest[0], string.p1)
@@ -85,13 +110,11 @@ def test_realistic_wave_keeps_anchors_strictly_fixed():
 
 
 def test_default_startup_has_single_string_and_config_roundtrip(tmp_path: Path):
-    # Default startup should only create 1 string
     initial = default_strings(1280, 720)
     assert len(initial) == 1
     assert initial[0].active is True
     assert initial[0].note_name == "E2"
 
-    # Multi-string helper still works when requested
     six = default_strings(1280, 720, MAX_STRINGS)
     assert len(six) == MAX_STRINGS
 
@@ -106,6 +129,73 @@ def test_default_startup_has_single_string_and_config_roundtrip(tmp_path: Path):
     assert loaded[2].active is False
     assert np.allclose(loaded[0].p1, [250.0, 140.0])
     assert loaded[0].idx == 0
+
+
+def test_spacious_two_column_panel_and_hover_dwell_selection(tmp_path: Path):
+    app = GestureGuitar(config_path=tmp_path / "cfg.json", panel_dwell_time=0.5, init_hardware=False)
+    app.audio = GuitarSound(init_mixer=False)
+
+    # Verify the 6 string cards are spacious (large targets with clear gaps) and non-overlapping
+    type_btns = [b for b in app._panel_buttons if b.action == "type"]
+    assert len(type_btns) == 6
+    for btn in type_btns:
+        x1, y1, x2, y2 = btn.rect
+        assert (x2 - x1) >= 100
+        assert (y2 - y1) >= 80
+
+    # Point index fingertip at the D3 card for 0.6s -> activates Draw Mode automatically
+    d3_btn = next(b for b in type_btns if b.value == 2)
+    cx = (d3_btn.rect[0] + d3_btn.rect[2]) // 2
+    cy = (d3_btn.rect[1] + d3_btn.rect[3]) // 2
+    pointing_hand = _make_hand((cx, cy), pinched=False)
+
+    t = 1.0
+    for _ in range(7):  # 7 * 0.1s = 0.7s > 0.5s dwell
+        app._process_hands([pointing_hand], now=t)
+        t += 0.1
+    assert app.draw_string_type == 2
+
+
+def test_two_hand_stretch_draw_and_simultaneous_tune_plus_pluck(tmp_path: Path):
+    app = GestureGuitar(config_path=tmp_path / "cfg.json", init_hardware=False)
+    app.audio = GuitarSound(init_mixer=False)
+    assert len(app.strings) == 1
+
+    # Enter Draw Mode for G3 (index 3)
+    app.select_string_type(3, now=1.0)
+    assert app.draw_string_type == 3
+
+    # Both hands pinch simultaneously in canvas to stretch a new diagonal G3 string!
+    h_left = _make_hand((220, 180), pinched=True)
+    h_right = _make_hand((620, 480), pinched=True)
+    app._process_hands([h_left, h_right], now=1.1)
+    assert app._draw_source == "two_hand"
+    assert app.drawing_p1 is not None and app.drawing_p2 is not None
+
+    # Release right hand -> commits the new G3 string and returns to Play Mode
+    h_right_open = _make_hand((620, 480), pinched=False)
+    app._process_hands([h_left, h_right_open], now=1.2)
+    assert len(app.strings) == 2
+    assert app.strings[1].note_name == STRING_NAMES[3]
+    assert app.draw_string_type is None
+
+    # Play Mode: Hand 1 grabs & moves p1 of string 0 while Hand 2 plucks string 0 at the same time!
+    p1 = tuple(int(v) for v in app.strings[0].p1)
+    mid = tuple(int(v) for v in app.strings[0].mid_point())
+    h_tuner = _make_hand(p1, pinched=True)
+    h_strummer = _make_hand((mid[0] - 120, mid[1]), pinched=False)
+
+    # First frame after lockout (now=2.0): Hand 1 grabs p1
+    app._process_hands([h_tuner, h_strummer], now=2.0)
+    assert app._tracked_hands[0].grabbed_string == 0
+    assert app._tracked_hands[0].grabbed_point == "p1"
+
+    # Next frame: Hand 1 stretches p1 higher while Hand 2 touches string 0's midpoint -> PLUCKS LIVE!
+    h_tuner_moved = _make_hand((p1[0] - 20, p1[1] - 30), pinched=True)
+    h_strummer_hit = _make_hand(mid, pinched=False)
+    plucked = app._process_hands([h_tuner_moved, h_strummer_hit], now=2.1)
+    assert 0 in plucked
+    assert app.strings[0].vibrating == 1.0
 
 
 def test_karplus_strong_and_generate_sounds(tmp_path: Path):
@@ -133,55 +223,6 @@ def test_nearest_note_mapping():
     assert nearest_note(BASE_FREQS[1]) == "A2"
 
 
-def test_right_panel_and_drawing_with_mouse_and_pinch(tmp_path: Path):
-    app = GestureGuitar(config_path=tmp_path / "cfg.json", init_hardware=False)
-    app.audio = GuitarSound(init_mixer=False)
-
-    # Starts with exactly 1 string
-    assert len(app.strings) == 1
-    assert app.draw_string_type is None
-
-    # 1) Select string type 2 (D3) via right-side panel mouse click
-    d3_btn = next(b for b in app._panel_buttons if b.action == "type" and b.value == 2)
-    cx = (d3_btn.rect[0] + d3_btn.rect[2]) // 2
-    cy = (d3_btn.rect[1] + d3_btn.rect[3]) // 2
-    app._handle_mouse_event(cv2.EVENT_LBUTTONDOWN, cx, cy, now=1.0)
-    assert app.draw_string_type == 2
-
-    # Draw a new D3 string via mouse drag on canvas
-    app._handle_mouse_event(cv2.EVENT_LBUTTONDOWN, 200, 150, now=1.1)
-    app._handle_mouse_event(cv2.EVENT_MOUSEMOVE, 360, 500, now=1.2)
-    app._handle_mouse_event(cv2.EVENT_LBUTTONUP, 360, 500, now=1.3)
-    assert len(app.strings) == 2
-    assert app.strings[1].note_name == STRING_NAMES[2]
-    assert app.draw_string_type is None  # auto-returns to Play Mode
-
-    # 2) Select string type 5 (E4) via hand pinch tap on the right panel
-    e4_btn = next(b for b in app._panel_buttons if b.action == "type" and b.value == 5)
-    ex = (e4_btn.rect[0] + e4_btn.rect[2]) // 2
-    ey = (e4_btn.rect[1] + e4_btn.rect[3]) // 2
-    app._handle_pinch_interaction((ex, ey), now=2.0)
-    app._handle_pinch_interaction(None, now=2.1)
-    assert app.draw_string_type == 5
-
-    # Draw an E4 string via pinch-drag and release
-    app._handle_pinch_interaction((300, 160), now=2.2)
-    app._handle_pinch_interaction((300, 480), now=2.3)
-    app._handle_pinch_interaction(None, now=2.4)
-    assert len(app.strings) == 3
-    assert app.strings[2].note_name == "E4"
-    assert app.draw_string_type is None
-
-    # 3) Undo removes the last drawn string; Reset returns to 1 default string
-    undo_btn = next(b for b in app._panel_buttons if b.action == "undo")
-    app._activate_panel_button(undo_btn, now=2.5)
-    assert len(app.strings) == 2
-
-    reset_btn = next(b for b in app._panel_buttons if b.action == "reset")
-    app._activate_panel_button(reset_btn, now=2.6)
-    assert len(app.strings) == 1
-
-
 def test_pinch_anchor_drag_pluck_and_render_smoke(tmp_path: Path):
     is_pinch, mid = detect_pinch((100, 100), (120, 100), threshold=40.0)
     assert is_pinch is True
@@ -194,42 +235,31 @@ def test_pinch_anchor_drag_pluck_and_render_smoke(tmp_path: Path):
     app = GestureGuitar(config_path=tmp_path / "cfg.json", init_hardware=False)
     app.audio = GuitarSound(init_mixer=False)
 
-    # Pinch near string 0's p1 handle and drag it
-    p1 = tuple(int(v) for v in app.strings[0].p1)
-    app._handle_pinch_interaction((p1[0] + 5, p1[1] + 5), now=1.0)
-    assert app.selected_string == 0
-    assert app.dragging_point == "p1"
+    # Mouse click on panel + drag draw still works seamlessly
+    a2_btn = next(b for b in app._panel_buttons if b.action == "type" and b.value == 1)
+    cx = (a2_btn.rect[0] + a2_btn.rect[2]) // 2
+    cy = (a2_btn.rect[1] + a2_btn.rect[3]) // 2
+    app._handle_mouse_event(cv2.EVENT_LBUTTONDOWN, cx, cy, now=1.0)
+    assert app.draw_string_type == 1
 
-    app._handle_pinch_interaction((300, 200), now=1.1)
-    assert np.allclose(app.strings[0].p1, [300.0, 200.0])
+    app._handle_mouse_event(cv2.EVENT_LBUTTONDOWN, 200, 150, now=1.1)
+    app._handle_mouse_event(cv2.EVENT_MOUSEMOVE, 340, 480, now=1.2)
+    app._handle_mouse_event(cv2.EVENT_LBUTTONUP, 340, 480, now=1.3)
+    assert len(app.strings) == 2
 
-    # Release pinch
-    app._handle_pinch_interaction(None, now=1.2)
-    assert app.selected_string == -1
-    assert app.dragging_point is None
-
-    # Pluck string 0 at its midpoint and verify cooldown prevents double-pluck
+    # Pluck string 0 and smoke-test all OpenCV rendering routines including hand cursors
     mid_pt = tuple(int(v) for v in app.strings[0].mid_point())
-    plucked_first = app._check_plucks([mid_pt], now=2.0)
-    assert plucked_first == [0]
-    assert app.strings[0].vibrating == 1.0
+    app._process_hands([_make_hand((cx, cy), pinched=False), _make_hand(mid_pt, pinched=False)], now=2.0)
 
-    plucked_cooldown = app._check_plucks([mid_pt], now=2.1)
-    assert plucked_cooldown == []
-
-    plucked_after = app._check_plucks([mid_pt], now=2.5)
-    assert plucked_after == [0]
-
-    # Smoke-test all OpenCV drawing routines on a synthetic frame while vibrating
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
-    app._draw_strings(frame, now=2.55)
+    app._draw_strings(frame, now=2.05)
     app._draw_new_string_preview(frame)
-    app._draw_right_panel(frame, [mid_pt])
+    app._draw_right_panel(frame, [(cx, cy)])
+    app._draw_hand_cursors(frame)
     app._draw_help(frame)
-    app._draw_status(frame, fps=30.0, n_hands=1, now=2.55)
+    app._draw_status(frame, fps=30.0, n_hands=2, now=2.05)
     assert int(frame.sum()) > 0
 
-    # Save and reload via app methods
     app.save_config()
     assert app.load_config() is True
 

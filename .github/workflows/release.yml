@@ -83,6 +83,7 @@ jobs:
           pyinstaller --onefile --clean \
             --name "${{ matrix.artifact_name }}" \
             --add-data "gesture_guitar/sounds${{ matrix.add_data_sep }}gesture_guitar/sounds" \
+            --add-data "gesture_guitar/models${{ matrix.add_data_sep }}gesture_guitar/models" \
             --collect-all mediapipe \
             --hidden-import cv2 \
             --hidden-import pygame \
